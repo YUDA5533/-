@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Dino Game</title>
+
+<style>
+
+body{
+margin:0;
+background:#f7f7f7;
+font-family:sans-serif;
+text-align:center;
+}
+
+canvas{
+background:white;
+border:2px solid #333;
+margin-top:30px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>🦖 恐竜ゲーム</h2>
+<p>SPACE / ↑ ジャンプ　↓ しゃがむ</p>
+
+<canvas id="game" width="900" height="250"></canvas>
+
+<script>
+
+const canvas = document.getElementById("game")
+const ctx = canvas.getContext("2d")
+
+let gravity = 0.8
+let speed = 6
+let score = 0
+let gameOver = false
+let frame = 0
+let night = false
+
+let highscore = localStorage.getItem("dinoHigh") || 0
+
+let dino = {
+x:80,
+y:180,
+width:40,
+height:40,
+dy:0,
+jump:false,
+duck:false,
+leg:0
+}
+
+let obstacles = []
+let birds = []
+let clouds = []
+
+document.addEventListener("keydown",e=>{
+
+if((e.code==="Space" || e.code==="ArrowUp") && !dino.jump){
+dino.dy = -13
+dino.jump = true
+}
+
+if(e.code==="ArrowDown"){
+dino.duck = true
+dino.height = 25
+}
+
+if(gameOver && e.code==="Space"){
+restart()
+}
+
+})
+
+document.addEventListener("keyup",e=>{
+if(e.code==="ArrowDown"){
+dino.duck = false
+dino.height = 40
+}
+})
+
+function restart(){
+score = 0
+speed = 6
+obstacles = []
+birds = []
+gameOver = false
+}
+
+function spawnObstacle(){
+
+if(Math.random() < 0.7){
+
+let height = 30 + Math.random()*20
+
+obstacles.push({
+x:canvas.width,
+y:200-height,
+width:20 + Math.random()*20,
+height:height
+})
+
+}else{
+
+birds.push({
+x:canvas.width,
+y:120 + Math.random()*40,
+width:40,
+height:30,
+wing:0
+})
+
+}
+
+}
+
+function spawnCloud(){
+
+clouds.push({
+x:canvas.width,
+y:30 + Math.random()*80,
+size:20 + Math.random()*20
+})
+
+}
+
+setInterval(spawnObstacle,1500)
+setInterval(spawnCloud,3000)
+
+function update(){
+
+if(gameOver) return
+
+frame++
+
+if(frame % 500 === 0){
+night = !night
+}
+
+dino.dy += gravity
+dino.y += dino.dy
+
+if(dino.y >= 180){
+dino.y = 180
+dino.jump = false
+}
+
+for(let i=0;i<obstacles.length;i++){
+
+let o = obstacles[i]
+
+o.x -= speed
+
+if(o.x + o.width < 0){
+obstacles.splice(i,1)
+score++
+speed += 0.05
+}
+
+if(
+dino.x < o.x + o.width &&
+dino.x + dino.width > o.x &&
+dino.y < o.y + o.height &&
+dino.y + dino.height > o.y
+){
+gameOver = true
+}
+
+}
+
+for(let i=0;i<birds.length;i++){
+
+let b = birds[i]
+
+b.x -= speed+1
+b.wing++
+
+if(b.x < -50){
+birds.splice(i,1)
+score++
+}
+
+if(
+dino.x < b.x + b.width &&
+dino.x + dino.width > b.x &&
+dino.y < b.y + b.height &&
+dino.y + dino.height > b.y
+){
+gameOver = true
+}
+
+}
+
+for(let c of clouds){
+c.x -= 2
+}
+
+clouds = clouds.filter(c=>c.x > -50)
+
+if(score > highscore){
+highscore = score
+localStorage.setItem("dinoHigh",highscore)
+}
+
+dino.leg++
+
+}
+
+function draw(){
+
+if(night){
+canvas.style.background="#222"
+ctx.fillStyle="white"
+}else{
+canvas.style.background="white"
+ctx.fillStyle="black"
+}
+
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+ctx.strokeStyle = night ? "white":"black"
+
+ctx.beginPath()
+ctx.moveTo(0,220)
+ctx.lineTo(canvas.width,220)
+ctx.stroke()
+
+ctx.fillStyle = night ? "#aaa":"#ddd"
+
+for(let c of clouds){
+ctx.beginPath()
+ctx.arc(c.x,c.y,c.size,0,Math.PI*2)
+ctx.fill()
+}
+
+ctx.fillStyle = night ? "white":"black"
+
+ctx.fillRect(dino.x,dino.y,dino.width,dino.height)
+
+for(let o of obstacles){
+ctx.fillRect(o.x,o.y,o.width,o.height)
+}
+
+for(let b of birds){
+
+ctx.fillRect(b.x,b.y,b.width,b.height)
+
+if(b.wing%20<10){
+ctx.fillRect(b.x+10,b.y-10,20,10)
+}else{
+ctx.fillRect(b.x+10,b.y+20,20,10)
+}
+
+}
+
+ctx.font="20px monospace"
+ctx.fillText("Score: "+score,720,30)
+ctx.fillText("HI: "+highscore,720,60)
+
+if(gameOver){
+
+ctx.font="40px sans-serif"
+ctx.fillText("GAME OVER",330,120)
+
+ctx.font="20px sans-serif"
+ctx.fillText("Press SPACE to Restart",340,160)
+
+}
+
+}
+
+function loop(){
+
+update()
+draw()
+
+requestAnimationFrame(loop)
+
+}
+
+loop()
+
+</script>
+
+</body>
+</html>
